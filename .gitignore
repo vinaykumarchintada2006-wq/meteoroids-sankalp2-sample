@@ -1,0 +1,14 @@
+# Node / OS / Editor junk
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Secret API keys (NEVER push these to GitHub!)
+.env
+.env.local
+secrets.json
+
+# VS Code personal settings
+.vscode/settings.json

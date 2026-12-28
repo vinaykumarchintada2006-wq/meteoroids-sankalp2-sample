@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meteoroids — SANKALP 2.0 Sample Energy Monitor</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">M</div>
+      <div>
+        <h1>Campus Energy Monitor <span class="tag">SAMPLE</span></h1>
+        <p class="subtitle">Team Meteoroids · SANKALP 2.0 Starter Kit (Simulated Data)</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btnDemoSpeed" class="btn btn-secondary" title="Speed up grace timer for judge demos">
+        Speed: <strong>1×</strong>
+      </button>
+      <button id="btnSimulateAfterHours" class="btn btn-warning">
+        Simulate 17:00 Spike
+      </button>
+      <button id="btnExportCsv" class="btn btn-primary">
+        Export CSV Report
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Row -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Main Dashboard Grid -->
+    <section class="dashboard-grid">
+      <!-- Left: Interactive Campus Block Map -->
+      <div class="card card-map">
+        <div class="card-header">
+          <h2>Campus Blocks (A – F)</h2>
+          <span class="hint">Click any block to inspect rooms</span>
+        </div>
+        <canvas id="campusCanvas" width="640" height="330"></canvas>
+        <div class="legend">
+          <span><i class="dot dot-normal"></i> Normal</span>
+          <span><i class="dot dot-grace"></i> Grace Timer</span>
+          <span><i class="dot dot-alert"></i> Waste Alert</span>
+          <span><i class="dot dot-off"></i> Verified / Off</span>
+        </div>
+      </div>
+
+      <!-- Right: Selected Block Details & Chart -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Block Load vs Waste (kW)</h2>
+          <span class="hint">415V/230V LT meters</span>
+        </div>
+        <canvas id="loadChartCanvas" width="460" height="230"></canvas>
+
+        <div class="assumptions">
+          <h3>Editable Assumptions</h3>
+          <div class="assumption-row">
+            <label>Tariff (₹/kWh)
+              <input type="number" id="inputTariff" step="0.5" min="1" value="7.5" />
+            </label>
+            <label>CO₂ (kg/kWh)
+              <input type="number" id="inputCo2" step="0.01" min="0.1" value="0.82" />
+            </label>
+            <label>Low PF Limit
+              <input type="number" id="inputPfLimit" step="0.01" min="0.7" max="0.99" value="0.90" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts & Room Inspector -->
+    <section class="dashboard-grid bottom-grid">
+      <div class="card">
+        <div class="card-header">
+          <h2>Waste Alerts &amp; Grace Timers</h2>
+          <span class="hint" id="alertCountLabel">0 active</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Room</th>
+                <th>Load</th>
+                <th>PF</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 id="selectedBlockTitle">Block D — Rooms</h2>
+          <span class="hint" id="selectedBlockMeta">Click a block on the map</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Room</th>
+                <th>Primary (L/F)</th>
+                <th>Secondary</th>
+                <th>kW</th>
+                <th>PF</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="roomsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audit Log -->
+    <section class="card log-card">
+      <div class="card-header">
+        <h2>Supervisor Verification Log</h2>
+        <span class="hint">Safety-first: human decides before any switch-off</span>
+      </div>
+      <ul id="auditLogList" class="audit-log"></ul>
+    </section>
+  </main>
+
+  <!-- Human Verification Modal -->
+  <div id="verifyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2 id="modalTitle">Verify Room</h2>
+      <p id="modalDesc" class="modal-desc"></p>
+      <div class="camera-box">
+        <div class="camera-badge">SIMULATED CORNER CAMERA</div>
+        <div id="modalPresence" class="presence-text">Person: 0</div>
+      </div>
+      <p class="modal-question">Choose supervisor action (no blind auto-cutoff):</p>
+      <div class="modal-actions">
+        <button class="btn btn-danger" data-decision="Empty">Empty — Switch Off (Sim)</button>
+        <button class="btn btn-secondary" data-decision="Occupied">Occupied — Keep On</button>
+        <button class="btn btn-secondary" data-decision="Authorized">Authorized Extra Class</button>
+        <button class="btn btn-warning" data-decision="Faulty">Faulty Meter / Relay</button>
+      </div>
+      <button id="btnCloseModal" class="modal-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Load in dependency order (offline safe) -->
+  <script src="js/data.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/demo.js"></script>
+</body>
+</html>

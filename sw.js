@@ -3,7 +3,7 @@
    Uses Network-First so new GitHub pushes show immediately!
    ========================================================= */
 
-const CACHE_NAME = "mvgr-energy-v2";
+const CACHE_NAME = "mvgr-energy-v3";
 const ASSETS = [
   "./",
   "./index.html",

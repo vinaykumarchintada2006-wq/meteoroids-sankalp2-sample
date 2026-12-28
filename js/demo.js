@@ -97,6 +97,7 @@ window.DemoController = {
     document.getElementById("btnCamOverview")?.addEventListener("click", () => { CampusScene.setCameraPreset("overview"); this.syncCamChips("btnCamOverview"); DashboardUI.renderAll(); });
     document.getElementById("btnCamBlock")?.addEventListener("click", () => { CampusScene.setCameraPreset("block"); this.syncCamChips("btnCamBlock"); DashboardUI.renderAll(); });
     document.getElementById("btnCamInside")?.addEventListener("click", () => { CampusScene.setCameraPreset("inside"); this.syncCamChips("btnCamInside"); DashboardUI.renderAll(); });
+    document.getElementById("btnAutoRotate")?.addEventListener("click", () => CampusScene.toggleAutoRotate());
     document.getElementById("btnCaptionJump")?.addEventListener("click", () => { AppState.walkMode = true; DashboardUI.renderAll(); });
 
     // Quick Student IN/OUT

@@ -7,12 +7,16 @@
 
 window.CampusScene = {
   yaw: 0.62,
-  pitch: 0.54,
+  pitch: 0.52,
   zoom: 1.0,
+  autoRotate: false,
+  walkPan: 0,
   dragging: false,
   moved: false,
   lastX: 0,
   lastY: 0,
+  pointers: new Map(),
+  lastPinchDist: null,
   blockHits: [],
   deviceHits: [],
   trHit: null,
@@ -22,6 +26,7 @@ window.CampusScene = {
   init() {
     const canvas = document.getElementById("sceneCanvas");
     if (!canvas) return;
+    canvas.style.touchAction = "none";
 
     const getCanvasXY = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
@@ -31,18 +36,51 @@ window.CampusScene = {
       };
     };
 
+    const getPinchDist = () => {
+      const pts = Array.from(this.pointers.values());
+      if (pts.length < 2) return null;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
+
     canvas.addEventListener("pointerdown", (e) => {
-      canvas.setPointerCapture(e.pointerId);
-      this.dragging = true;
-      this.moved = false;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) {
+        this.dragging = true;
+        this.moved = false;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+      } else if (this.pointers.size === 2) {
+        this.moved = true;
+        this.lastPinchDist = getPinchDist();
+      }
     });
 
     canvas.addEventListener("pointermove", (e) => {
+      if (this.pointers.has(e.pointerId)) {
+        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger pinch zoom on mobile
+      if (this.pointers.size === 2 && !AppState.walkMode) {
+        const d = getPinchDist();
+        if (d && this.lastPinchDist) {
+          this.zoom = Math.max(0.68, Math.min(1.8, this.zoom * (d / this.lastPinchDist)));
+        }
+        this.lastPinchDist = d;
+        return;
+      }
+
       const { mx, my } = getCanvasXY(e.clientX, e.clientY);
 
       if (AppState.walkMode) {
+        if (this.dragging) {
+          const dx = e.clientX - this.lastX;
+          if (Math.abs(dx) > 3) this.moved = true;
+          this.walkPan = Math.max(-70, Math.min(70, this.walkPan + dx * 0.6));
+          this.lastX = e.clientX;
+          return;
+        }
         let hit = null;
         for (const h of this.deviceHits) {
           if (mx >= h.x1 && mx <= h.x2 && my >= h.y1 && my <= h.y2) {
@@ -51,7 +89,7 @@ window.CampusScene = {
           }
         }
         this.hoverKey = hit;
-        canvas.style.cursor = hit ? "pointer" : "default";
+        canvas.style.cursor = hit ? "pointer" : "grab";
         return;
       }
 
@@ -61,31 +99,53 @@ window.CampusScene = {
       }
       const dx = e.clientX - this.lastX;
       const dy = e.clientY - this.lastY;
-      if (Math.abs(dx) + Math.abs(dy) > 4) this.moved = true;
-      this.yaw += dx * 0.008;
-      this.pitch = Math.max(0.28, Math.min(1.05, this.pitch + dy * 0.006));
+      if (Math.abs(dx) + Math.abs(dy) > 3) {
+        this.moved = true;
+        if (this.autoRotate) this.toggleAutoRotate(false);
+      }
+      // Full unrestricted 360-degree horizontal orbit!
+      this.yaw = (this.yaw + dx * 0.011) % (Math.PI * 2);
+      this.pitch = Math.max(0.14, Math.min(1.42, this.pitch + dy * 0.008));
       this.lastX = e.clientX;
       this.lastY = e.clientY;
     });
 
-    canvas.addEventListener("pointerup", (e) => {
-      if (!this.moved) this.handleTap(e.clientX, e.clientY, canvas);
-      this.dragging = false;
-    });
+    const releasePointer = (e, allowTap) => {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.lastPinchDist = null;
+      if (this.pointers.size === 0) {
+        if (allowTap && this.dragging && !this.moved) this.handleTap(e.clientX, e.clientY, canvas);
+        this.dragging = false;
+      }
+    };
 
+    canvas.addEventListener("pointerup", (e) => releasePointer(e, true));
+    canvas.addEventListener("pointercancel", (e) => releasePointer(e, false));
     canvas.addEventListener("wheel", (e) => {
       if (AppState.walkMode) return;
       e.preventDefault();
-      this.zoom = Math.max(0.72, Math.min(1.55, this.zoom - e.deltaY * 0.001));
+      this.zoom = Math.max(0.68, Math.min(1.8, this.zoom - e.deltaY * 0.0012));
     }, { passive: false });
 
     const loop = () => {
       this.animPhase += 0.1;
+      if (this.autoRotate && !AppState.walkMode && !this.dragging) {
+        this.yaw = (this.yaw + 0.012) % (Math.PI * 2);
+      }
       this.render();
       this.renderCamPip();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  },
+
+  toggleAutoRotate(forceState) {
+    this.autoRotate = forceState !== undefined ? forceState : !this.autoRotate;
+    const btn = document.getElementById("btnAutoRotate");
+    if (btn) {
+      btn.classList.toggle("v-chip-active", this.autoRotate);
+      btn.textContent = this.autoRotate ? "⏸ Stop 360°" : "⟳ 360°";
+    }
   },
 
   setCameraPreset(mode) {
@@ -266,14 +326,35 @@ window.CampusScene = {
     ctx.beginPath(); ctx.roundRect(trP.x - 16, trP.y - 10, 32, 22, 4); ctx.fill();
     this.drawPillLabel(ctx, `TR ${cs.trPct}% · ${cs.trTemp}°C`, trP.x, trP.y - 26, cs.trPct >= 90 ? "#991b1b" : cs.trPct >= 75 ? "#92400e" : "#0f172a");
 
-    // Blocks sorted back-to-front
+    // Small compass badge (top-right inside canvas) showing live angle in degrees!
+    const deg = Math.round((((this.yaw * 180) / Math.PI) % 360 + 360) % 360);
+    this.drawPillLabel(ctx, `🧭 ${deg}°`, w - 48, 22, "rgba(15,23,42,0.72)", null);
+
+    // Blocks sorted back-to-front using true face-level painter's algorithm!
     const sorted = AppState.blocks.map((b) => ({
       b,
       stats: RulesEngine.getBlockStats(b),
-      center: this.project(b.gx, b.h * 0.5, b.gz, w, h)
+      center: this.project(b.gx, b.h * 0.35, b.gz, w, h)
     })).sort((a, b) => a.center.depth - b.center.depth);
 
     this.blockHits = [];
+
+    const drawFaceWindows = (c1, c2, floors, litFloors) => {
+      // c1..c2 = bottom corners in 3D {x, z}
+      for (let f = 0; f < floors; f++) {
+        const lit = f < litFloors;
+        const wy = f * 0.16 + 0.10;
+        for (const t of [0.24, 0.5, 0.76]) {
+          const wx = c1.x + (c2.x - c1.x) * t;
+          const wz = c1.z + (c2.z - c1.z) * t;
+          const pA = this.project(wx - (c2.x - c1.x) * 0.08, wy, wz - (c2.z - c1.z) * 0.08, w, h);
+          const pB = this.project(wx + (c2.x - c1.x) * 0.08, wy, wz + (c2.z - c1.z) * 0.08, w, h);
+          const pC = this.project(wx + (c2.x - c1.x) * 0.08, wy + 0.085, wz + (c2.z - c1.z) * 0.08, w, h);
+          const pD = this.project(wx - (c2.x - c1.x) * 0.08, wy + 0.085, wz - (c2.z - c1.z) * 0.08, w, h);
+          drawQuad([pA, pB, pC, pD], lit ? "rgba(253, 224, 71, 0.9)" : "rgba(30, 41, 59, 0.48)", null);
+        }
+      }
+    };
 
     for (const { b, stats } of sorted) {
       const bw = 0.48;
@@ -290,47 +371,57 @@ window.CampusScene = {
       const p011 = this.project(b.gx - bw, bh, b.gz + bd, w, h);
 
       const isSel = b.id === AppState.selectedBlockId;
-      const wallAlpha = AppState.openRoofs ? 0.45 : 0.78;
-      let wallTint = `rgba(186, 230, 235, ${wallAlpha})`;
-      let roofTint = `rgba(94, 179, 174, ${AppState.openRoofs ? 0.12 : 0.85})`;
+      const wallAlpha = AppState.openRoofs ? 0.50 : 0.88;
+      let baseRgb = "165, 220, 226";
+      let shadeRgb = "128, 192, 200";
+      let roofTint = `rgba(94, 179, 174, ${AppState.openRoofs ? 0.14 : 0.92})`;
       let edgeColor = isSel ? "#ffffff" : "rgba(15, 76, 92, 0.7)";
       if (stats.state === "alert") {
-        wallTint = `rgba(254, 202, 202, ${wallAlpha + 0.08})`;
-        roofTint = `rgba(220, 38, 38, ${AppState.openRoofs ? 0.18 : 0.78})`;
+        baseRgb = "252, 165, 165"; shadeRgb = "239, 120, 120";
+        roofTint = `rgba(220, 38, 38, ${AppState.openRoofs ? 0.18 : 0.88})`;
         edgeColor = "#ef4444";
       } else if (stats.state === "grace") {
-        wallTint = `rgba(254, 243, 199, ${wallAlpha + 0.05})`;
-        roofTint = `rgba(217, 119, 6, ${AppState.openRoofs ? 0.15 : 0.78})`;
+        baseRgb = "253, 230, 138"; shadeRgb = "245, 200, 90";
+        roofTint = `rgba(217, 119, 6, ${AppState.openRoofs ? 0.15 : 0.86})`;
         edgeColor = "#f59e0b";
       }
 
-      drawQuad([p000, p100, p110, p010], wallTint, edgeColor);
-      drawQuad([p000, p001, p011, p010], wallTint, edgeColor);
-      drawQuad([p100, p101, p111, p110], wallTint, edgeColor);
-      drawQuad([p001, p101, p111, p011], wallTint, edgeColor);
-
       const litFloors = b.rooms.filter((r) => r.lightsOn > 0).length;
-      for (let i = 0; i < 4; i++) {
-        const wy = bh * (0.2 + i * 0.2);
-        const lit = i < litFloors;
-        for (let col = -0.28; col <= 0.29; col += 0.28) {
-          const wp = this.project(b.gx + col, wy, b.gz + bd, w, h);
-          ctx.fillStyle = lit ? "rgba(253, 224, 71, 0.88)" : "rgba(51, 65, 85, 0.42)";
-          ctx.fillRect(wp.x - 4, wp.y - 3, 8, 6);
-        }
-      }
+
+      // Sort ALL 4 walls by depth so rotating 360° ALWAYS renders cleanly!
+      const faces = [
+        { pts: [p000, p100, p110, p010], fill: `rgba(${shadeRgb}, ${wallAlpha})`, c1: { x: b.gx - bw, z: b.gz - bd }, c2: { x: b.gx + bw, z: b.gz - bd } }, // Back (-z)
+        { pts: [p001, p101, p111, p011], fill: `rgba(${baseRgb}, ${wallAlpha})`,  c1: { x: b.gx - bw, z: b.gz + bd }, c2: { x: b.gx + bw, z: b.gz + bd } }, // Front (+z)
+        { pts: [p000, p001, p011, p010], fill: `rgba(${shadeRgb}, ${wallAlpha})`, c1: { x: b.gx - bw, z: b.gz - bd }, c2: { x: b.gx - bw, z: b.gz + bd } }, // Left (-x)
+        { pts: [p100, p101, p111, p110], fill: `rgba(${baseRgb}, ${wallAlpha})`,  c1: { x: b.gx + bw, z: b.gz - bd }, c2: { x: b.gx + bw, z: b.gz + bd } }  // Right (+x)
+      ].map((f) => ({
+        ...f,
+        avgDepth: (f.pts[0].depth + f.pts[1].depth + f.pts[2].depth + f.pts[3].depth) / 4
+      })).sort((a, b) => a.avgDepth - b.avgDepth);
+
+      // Draw back 2 walls, student inside, then front 2 walls!
+      faces.slice(0, 2).forEach((f) => {
+        drawQuad(f.pts, f.fill, edgeColor);
+        drawFaceWindows(f.c1, f.c2, 4, litFloors);
+      });
 
       if (b.rooms.some((r) => r.occ === 1)) {
-        const sp = this.project(b.gx, 0.16 + Math.sin(this.animPhase + b.gx) * 0.02, b.gz + bd * 0.55, w, h);
+        const sp = this.project(b.gx, 0.16 + Math.sin(this.animPhase + b.gx) * 0.02, b.gz, w, h);
         ctx.fillStyle = "#0284c7";
-        ctx.fillRect(sp.x - 2.5, sp.y - 9, 5, 11);
-        ctx.beginPath(); ctx.arc(sp.x, sp.y - 12, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(sp.x - 3, sp.y - 10, 6, 12);
+        ctx.beginPath(); ctx.arc(sp.x, sp.y - 13, 3.2, 0, Math.PI * 2); ctx.fill();
       }
 
+      faces.slice(2, 4).forEach((f) => {
+        drawQuad(f.pts, f.fill, edgeColor);
+        drawFaceWindows(f.c1, f.c2, 4, litFloors);
+      });
+
+      // Roof on top
       if (!AppState.openRoofs) {
         drawQuad([p010, p110, p111, p011], roofTint, edgeColor);
       } else {
-        drawQuad([p010, p110, p111, p011], "rgba(255,255,255,0.06)", isSel ? "#fff" : edgeColor);
+        drawQuad([p010, p110, p111, p011], "rgba(255,255,255,0.08)", isSel ? "#fff" : edgeColor);
       }
 
       const top = this.project(b.gx, bh + 0.16, b.gz, w, h);
@@ -347,13 +438,17 @@ window.CampusScene = {
     const { block, room } = DashboardUI.getCurrentRoom();
     const u = this.ensureUnitArrays(room);
     this.deviceHits = [];
+    const ox = this.walkPan * 0.4;
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(ox, 0);
 
     // 1. Walls & Ceiling (crisp architectural gradients)
     const ceilGrad = ctx.createLinearGradient(0, 0, 0, h * 0.28);
     ceilGrad.addColorStop(0, "#dbe4ef");
     ceilGrad.addColorStop(1, "#eef3f8");
-    ctx.fillStyle = "#f1f5f9";
-    ctx.fillRect(0, 0, w, h);
 
     // Ceiling
     ctx.fillStyle = ceilGrad;
@@ -465,7 +560,7 @@ window.CampusScene = {
       ctx.textBaseline = "middle";
       ctx.fillText(label, cx, cy + 0.5);
 
-      this.deviceHits.push({ key, group, index, label: `${group.toUpperCase().slice(0, 2)}${index + 1}`, x1, x2: x1 + pw, y1, y2: y1 + ph });
+      this.deviceHits.push({ key, group, index, label: `${group.toUpperCase().slice(0, 2)}${index + 1}`, x1: x1 + ox, x2: x1 + pw + ox, y1, y2: y1 + ph });
     };
 
     // 2. Ceiling Fans — Row 1 (ZERO OVERLAP!)
@@ -594,6 +689,7 @@ window.CampusScene = {
     }
 
     // Update HUD text
+    ctx.restore();
     const hud = document.getElementById("walkTopHud");
     if (hud) {
       hud.textContent = `Block ${block.id} · ${room.id}  |  L:${room.lightsOn}/${room.lightsTot} · F:${room.fansOn}/${room.fansTot} · AC:${room.acsOn}/${room.acsTot} · PC:${room.pcsOn}/${room.pcsTot}`;

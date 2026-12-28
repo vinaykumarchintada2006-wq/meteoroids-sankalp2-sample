@@ -298,6 +298,12 @@ body {
   touch-action: none;
 }
 
+.nav-svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
 #sceneCanvas {
   width: 100%;
   height: auto;

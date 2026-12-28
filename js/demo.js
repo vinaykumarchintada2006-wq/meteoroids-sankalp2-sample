@@ -271,6 +271,7 @@ window.DemoController = {
       r.graceLeft = AppState.assumptions.graceMin * 60;
       r.reason = `${r.id}: Student exited while loads remain ON.`;
     }
+    CampusScene.syncRoomUnitsFromCounts(r);
     DashboardUI.renderAll();
   },
 
@@ -285,6 +286,7 @@ window.DemoController = {
       room[onKey] = room[totKey];
       room.modes[key] = "ON";
     }
+    CampusScene.syncRoomUnitsFromCounts(room);
     DashboardUI.renderAll();
   },
 
@@ -299,6 +301,7 @@ window.DemoController = {
       if (next === "ON") r[onKey] = r[totKey];
       else if (next === "OFF") r[onKey] = 0;
       else r[onKey] = r.occ === 1 ? Math.ceil(r[totKey] * 0.85) : 0;
+      CampusScene.syncRoomUnitsFromCounts(r);
     }
     DashboardUI.renderAll();
   },
@@ -312,6 +315,7 @@ window.DemoController = {
           else if (mode === "AUTO") r[`${k}On`] = r.occ === 1 ? Math.ceil(r[`${k}Tot`] * 0.8) : 0;
         });
         if (mode === "AUTO" && r.occ === 1) { r.status = "normal"; r.graceLeft = 0; r.reason = ""; }
+        CampusScene.syncRoomUnitsFromCounts(r);
       }
     }
     DashboardUI.renderAll();
@@ -334,6 +338,7 @@ window.DemoController = {
           r.status = isClass ? "normal" : "off";
           r.graceLeft = 0;
           r.reason = "";
+          CampusScene.syncRoomUnitsFromCounts(r);
         }
       }
     }
@@ -354,6 +359,7 @@ window.DemoController = {
         r.occ = 0; r.autoOcc = false; r.acsOn = r.acsTot; r.lightsOn = 4;
         r.modes.acs = "ON"; r.status = "alert";
         r.reason = "Night 21:00: All ACs running in empty C-201 (Seminar Hall)!";
+        CampusScene.syncRoomUnitsFromCounts(r);
         this.pushAlert("alert", "Night Incident · Block C", r.reason);
       }
     } else if (type === "sunday-pc-b") {
@@ -364,6 +370,7 @@ window.DemoController = {
         r.occ = 0; r.autoOcc = false; r.pcsOn = r.pcsTot; r.lightsOn = r.lightsTot; r.acsOn = r.acsTot;
         r.modes.pcs = "ON"; r.status = "alert";
         r.reason = "Sunday 14:00: 20 lab PCs & ACs running in empty B-101!";
+        CampusScene.syncRoomUnitsFromCounts(r);
         this.pushAlert("alert", "Sunday Waste · Block B", r.reason);
       }
     } else if (type === "night-lights-a") {
@@ -374,6 +381,7 @@ window.DemoController = {
         r.occ = 0; r.autoOcc = false; r.lightsOn = r.lightsTot; r.fansOn = r.fansTot;
         r.modes.lights = "ON"; r.status = "alert";
         r.reason = "Night 23:00: Lights & fans left ON in empty Lecture Hall A-101!";
+        CampusScene.syncRoomUnitsFromCounts(r);
         this.pushAlert("alert", "Night Lights · Block A", r.reason);
       }
     } else if (type === "stress-all-on") {
@@ -393,6 +401,7 @@ window.DemoController = {
           r.modes = { lights: "AUTO", fans: "AUTO", acs: "AUTO", pcs: "AUTO" };
           r.status = r.occ === 1 ? "normal" : "off";
           r.graceLeft = 0; r.reason = "";
+          CampusScene.syncRoomUnitsFromCounts(r);
           fixed++;
         }
       }
@@ -437,6 +446,7 @@ window.DemoController = {
       r.lightsOn = 0; r.fansOn = 0; r.acsOn = 0; r.pcsOn = 0;
       r.modes = { lights: "OFF", fans: "OFF", acs: "OFF", pcs: "OFF" };
       r.status = "off"; r.graceLeft = 0; r.reason = "";
+      CampusScene.syncRoomUnitsFromCounts(r);
       this.pushAlert("ok", `Switched Off · ${r.id}`, `Verified Empty — saved est. ${saved.toFixed(1)} kWh (2 hr).`);
     } else if (decision === "Occupied") {
       r.occ = 1; r.status = "normal"; r.graceLeft = 0; r.reason = "";

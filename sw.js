@@ -1,9 +1,9 @@
 /* =========================================================
-   MVGR Energy — Offline Service Worker (PWA)
-   Caches app shell so it works even with zero Wi-Fi!
+   MVGR Energy — Offline Service Worker (PWA v2)
+   Uses Network-First so new GitHub pushes show immediately!
    ========================================================= */
 
-const CACHE_NAME = "mvgr-energy-v1";
+const CACHE_NAME = "mvgr-energy-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -34,6 +34,12 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

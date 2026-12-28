@@ -1,108 +1,174 @@
 /* =========================================================
    Owned by: T. Uday Kiran (branch: uday)
-   Core EEE Rules Engine:
-   - Light: 40 W, Fan: 75 W (matches 100*40W + 40*75W = 7.0 kW!)
-   - Waste Flag = (kW > 0) AND (no class) AND (grace timer == 0)
-   - Low PF Alert = (pf < assumptions.lowPfLimit)
+   Real 3-Phase EEE Calculations & Waste Rules Engine:
+   - P (kW) = Lights + Fans + ACs + PCs
+   - S (kVA) = P / PF
+   - I_line (415 V, 3-ph) = S * 1000 / (sqrt(3) * 415)
+   - Transformer (11 kV / 415 V, 200 kVA): % load & temp
    ========================================================= */
 
 window.RulesEngine = {
-  LIGHT_KW: 0.04,
-  FAN_KW: 0.075,
-
-  getPrimaryKw(room) {
-    if (room.status === "off") return 0;
-    return room.lights * this.LIGHT_KW + room.fans * this.FAN_KW;
+  isClassHours() {
+    const day = AppState.simDay;
+    const mins = AppState.simMinutes;
+    if (day === "Sun") return false;
+    // Mon–Sat class hours: 09:00 to 17:00
+    return mins >= 9 * 60 && mins < 17 * 60;
   },
 
   getRoomKw(room) {
-    if (room.status === "off") return 0;
-    return this.getPrimaryKw(room) + room.secondaryKw;
+    const a = AppState.assumptions;
+    const lightKw = (room.lightsOn * a.lightW) / 1000;
+    const fanKw = (room.fansOn * a.fanW) / 1000;
+    const acKw = room.acsOn * a.acKw;
+    const pcKw = (room.pcsOn * a.pcW) / 1000;
+    return lightKw + fanKw + acKw + pcKw;
   },
 
-  getBlockTotals(block) {
+  getRoomExpectedKw(room) {
+    if (!this.isClassHours() && room.occ === 0) return 0;
+    const a = AppState.assumptions;
+    if (room.occ === 0) return 0;
+    return (room.lightsTot * a.lightW + room.fansTot * a.fanW) / 1000 + room.acsTot * a.acKw * 0.65 + (room.pcsTot * a.pcW * 0.75) / 1000;
+  },
+
+  getBlockStats(block) {
     let totalKw = 0;
+    let expKw = 0;
     let wasteKw = 0;
+    let kwhTotal = 0;
     let lowestPf = 1;
     let hasAlert = false;
     let hasGrace = false;
-    let allOff = true;
+    let counts = { lightsOn: 0, lightsTot: 0, fansOn: 0, fansTot: 0, acsOn: 0, acsTot: 0, pcsOn: 0, pcsTot: 0 };
 
-    for (const room of block.rooms) {
-      const kw = this.getRoomKw(room);
+    for (const r of block.rooms) {
+      const kw = this.getRoomKw(r);
       totalKw += kw;
-      if (room.status !== "off") {
-        allOff = false;
-        if (room.pf < lowestPf) lowestPf = room.pf;
-      }
-      if (room.status === "alert") {
-        hasAlert = true;
-        wasteKw += this.getPrimaryKw(room);
-      } else if (room.status === "grace") {
-        hasGrace = true;
-        wasteKw += this.getPrimaryKw(room);
-      }
+      expKw += this.getRoomExpectedKw(r);
+      kwhTotal += r.kwhMeter;
+      if (kw > 0.1 && r.pf < lowestPf) lowestPf = r.pf;
+      if (r.status === "alert") { hasAlert = true; wasteKw += kw; }
+      else if (r.status === "grace") { hasGrace = true; wasteKw += kw; }
+
+      counts.lightsOn += r.lightsOn; counts.lightsTot += r.lightsTot;
+      counts.fansOn += r.fansOn;     counts.fansTot += r.fansTot;
+      counts.acsOn += r.acsOn;       counts.acsTot += r.acsTot;
+      counts.pcsOn += r.pcsOn;       counts.pcsTot += r.pcsTot;
     }
 
+    const pf = totalKw > 0.1 ? Math.min(0.97, lowestPf) : 1.0;
+    const kva = pf > 0 ? totalKw / pf : 0;
+    const lineCurrent = (kva * 1000) / (Math.sqrt(3) * 415);
+
     let state = "normal";
-    if (allOff) state = "off";
+    if (totalKw < 0.05) state = "off";
     else if (hasAlert) state = "alert";
     else if (hasGrace) state = "grace";
 
-    return { totalKw, wasteKw, lowestPf, state };
+    return { totalKw, expKw, wasteKw, kwhTotal, pf, kva, lineCurrent, state, counts };
   },
 
-  getCampusTotals() {
+  getCampusStats() {
     let totalKw = 0;
+    let expKw = 0;
     let wasteKw = 0;
     let activeAlerts = 0;
-    let lowPfCount = 0;
+    let graceCount = 0;
+    let totalKva = 0;
 
     for (const block of AppState.blocks) {
-      for (const room of block.rooms) {
-        const kw = this.getRoomKw(room);
-        totalKw += kw;
-        if (room.status === "alert") {
-          activeAlerts++;
-          wasteKw += this.getPrimaryKw(room);
-        }
-        if (room.status !== "off" && room.pf < AppState.assumptions.lowPfLimit) {
-          lowPfCount++;
-        }
+      const bs = this.getBlockStats(block);
+      totalKw += bs.totalKw;
+      expKw += bs.expKw;
+      wasteKw += bs.wasteKw;
+      totalKva += bs.kva;
+      for (const r of block.rooms) {
+        if (r.status === "alert") activeAlerts++;
+        else if (r.status === "grace") graceCount++;
       }
     }
 
-    const wasteRsPerHr = wasteKw * AppState.assumptions.tariffPerKwh;
-    const savedRs = AppState.savedKwh * AppState.assumptions.tariffPerKwh;
-    const savedCo2 = AppState.savedKwh * AppState.assumptions.co2PerKwh;
+    const trPct = Math.min(130, Math.round((totalKva / AppState.assumptions.trRatingKva) * 100));
+    const trTemp = Math.round(32 + trPct * 0.42);
+    const moneyLost = AppState.wasteKwhTotal * AppState.assumptions.tariff;
+    const co2Wasted = AppState.wasteKwhTotal * AppState.assumptions.co2PerKwh;
 
-    return { totalKw, wasteKw, wasteRsPerHr, activeAlerts, lowPfCount, savedRs, savedCo2 };
+    return { totalKw, expKw, wasteKw, activeAlerts, graceCount, totalKva, trPct, trTemp, moneyLost, co2Wasted };
   },
 
-  tickTimers(elapsedSeconds) {
-    let changed = false;
+  getClockString() {
+    const h = Math.floor(AppState.simMinutes / 60) % 24;
+    const m = Math.floor(AppState.simMinutes % 60);
+    return `${AppState.simDay} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  },
+
+  formatSec(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  },
+
+  stepSimulation(dtRealSec) {
+    if (AppState.paused) return false;
+    const simSec = dtRealSec * AppState.simSpeed;
+    AppState.simMinutes += simSec / 60;
+    if (AppState.simMinutes >= 24 * 60) {
+      AppState.simMinutes -= 24 * 60;
+      const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      AppState.simDay = days[(days.indexOf(AppState.simDay) + 1) % 7];
+    }
+
+    const graceMultiplier = AppState.fastGrace ? 4 : 1;
+    const graceStep = Math.max(dtRealSec * graceMultiplier * (AppState.simSpeed >= 15 ? 4 : 1), simSec * 0.5);
+    const hrs = simSec / 3600;
+    let newlyAlerted = [];
+
     for (const block of AppState.blocks) {
-      for (const room of block.rooms) {
-        if (room.status === "grace" && room.graceLeft > 0) {
-          room.graceLeft = Math.max(0, room.graceLeft - elapsedSeconds);
-          changed = true;
-          if (room.graceLeft === 0) {
-            room.status = "alert";
-            room.reason = "10-min grace ended — no class scheduled";
-            AppState.auditLog.unshift(
-              `${new Date().toLocaleTimeString()} — ALERT: <strong>${room.id} (${room.name})</strong> moved from Grace to Waste Alert.`
-            );
+      for (const r of block.rooms) {
+        const kw = this.getRoomKw(r);
+        r.kwhMeter += kw * hrs;
+
+        const isUnoccupiedWaste = kw > 0.25 && r.occ === 0 && !this.isClassHours();
+        const isForcedWaste = kw > 0.25 && r.occ === 0 && (r.modes.lights === "ON" || r.modes.fans === "ON" || r.modes.acs === "ON" || r.modes.pcs === "ON");
+
+        if (isUnoccupiedWaste || isForcedWaste) {
+          if (r.status === "normal" || r.status === "off") {
+            r.status = "grace";
+            r.graceLeft = AppState.assumptions.graceMin * 60;
+            r.reason = `${r.id}: Lights/fans/AC running while empty (${kw.toFixed(1)} kW). Waiting ${AppState.assumptions.graceMin}-min grace.`;
+          } else if (r.status === "grace") {
+            r.graceLeft -= graceStep;
+            AppState.wasteKwhTotal += kw * Math.max(hrs, 0.002);
+            if (r.graceLeft <= 0) {
+              r.graceLeft = 0;
+              r.status = "alert";
+              r.reason = `${r.id} (${r.name}): Empty after grace period — ${kw.toFixed(1)} kW unexplained load!`;
+              newlyAlerted.push(r);
+            }
+          } else if (r.status === "alert") {
+            AppState.wasteKwhTotal += kw * Math.max(hrs, 0.004);
           }
+        } else if (r.occ === 1 && (r.status === "grace" || r.status === "alert")) {
+          r.status = "normal";
+          r.graceLeft = 0;
+          r.reason = "";
+        } else if (kw < 0.05) {
+          r.status = "off";
+          r.graceLeft = 0;
+          r.reason = "";
         }
       }
     }
-    return changed;
-  },
 
-  formatTimer(seconds) {
-    const s = Math.ceil(seconds);
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    // Track load curve
+    const cs = this.getCampusStats();
+    AppState.loadHistory.push({ actual: cs.totalKw, expected: cs.expKw || cs.totalKw * 0.92 });
+    if (AppState.loadHistory.length > 50) AppState.loadHistory.shift();
+
+    for (const r of newlyAlerted) {
+      DemoController.pushAlert("alert", `Waste Alert · ${r.id}`, `${r.name} empty & burning ${this.getRoomKw(r).toFixed(1)} kW. Tap to verify.`);
+    }
+
+    return true;
   }
 };

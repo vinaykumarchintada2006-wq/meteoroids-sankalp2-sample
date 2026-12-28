@@ -1,35 +1,44 @@
-# Team Meteoroids — SANKALP 2.0 Sample Starter Kit
+# MVGR Energy — Team Meteoroids (SANKALP 2.0)
 
-Offline-ready, zero-install **HTML + CSS + JavaScript** starter project for practicing GitHub collaboration before **8–9 January 2027** (MVGR × HackerRank 24-Hour Hackathon).
+Offline-ready, mobile-first **HTML + CSS + JavaScript** campus energy simulator & waste alert app. Double-click `index.html` to run (no Node.js, no install, no internet needed!).
 
-> Just double-click `index.html` to run! No `npm install`, no internet required.
+## Screens & Features
 
-## Team File Ownership (Zero Merge Conflict Rule)
+1. **Campus Tab**
+   - Interactive 3D-projected isometric campus (drag to orbit, scroll/pinch to zoom, tap blocks A–F or `TR`)
+   - `Open roofs` toggle, `Overview` / `Block` / `Inside` camera presets
+   - **Walk Inside** classroom view (spinning ceiling fans, glowing lights, wall ACs, desks/PCs, student detection box)
+   - Live **`CAM-MAIN-1` SIM** corner camera PiP (`Person: 1 | Occupied` / `count only · no video saved`)
+   - Floating **`+ Student IN`** / **`→ Student OUT`** buttons
+   - 2×2 KPI cards (`Campus load`, `Waste now`, `Money lost`, `kg CO2 wasted`)
+   - Live **`Campus Load Curve (kW)`** (`Actual` vs `Expected`)
 
-Each member edits **only their own files** on their own branch:
+2. **Blocks Tab**
+   - Room cards for all 6 blocks (`A–F`, 4 rooms each: `X-101` to `X-401`) with `Walk`, `In`, `Out` actions
+   - **Waste Detective · Why was it flagged?** panel with one-tap `Verify`
+   - **Transformer (`11 kV / 415 V, 200 kVA`)** live loading bar & temperature
 
-| Member | Branch | Files Owned | Responsibility |
-|---|---|---|---|
-| **Ch. Vinay Kumar** (Leader) | `vinay` | `index.html`, `js/scene.js` | Layout shell, interactive Block A–F campus map, Git merges |
-| **E. Satya Keshmini** | `satya` | `css/style.css`, `js/ui.js` | Dashboard UI, KPI cards, charts, CSV export |
-| **T. Uday Kiran** | `uday` | `js/data.js`, `js/rules.js` | Block/room data, tariff/CO₂ assumptions, grace-period & PF rules |
-| **K. Hemanth** | `hemanth` | `js/demo.js`, `README.md` | Fast Demo Mode (1×/60×), verification modal, audit log, testing & pitch |
+3. **Controls Tab**
+   - **Guided Demo · SK-EEE-01 Flow** (5 interactive steps!)
+   - Simulation Clock & Speed (`1x`, `5x`, `15x`, `60x`, `Pause`, `Reset`, `Fast grace 4x`)
+   - Schedule jumps (`Mon 11:00`, `Mon 17:00`, `Mon 21:00`, `Mon 23:00`, `Tue 03:00`, `Sun 14:00`)
+   - Per-block load cycling (`AUTO → FORCED ON → FORCED OFF`)
+   - Live 3-phase EEE readout: `kW`, `PF`, `kVA = kW / PF`, `Line current (415 V) = kVA × 1000 / (√3 × 415)`, `kWh`
+   - Incident Scenarios (`Night: ACs in Block C`, `Sunday: Lab PCs in B`, `Night: Lights in A`, `Stress test: all ON`, `Random`)
+   - `Supervisor fixes everything (verify)` + collapsible `Edit assumptions`
 
-## GitHub Desktop Workflow (Repeat Every 1–2 Hours)
+4. **Alerts Tab**
+   - Mobile Pop-Up Notifications toggle (in-app toast banners + Web Notification API)
+   - Channel toggles (`WhatsApp`, `Telegram`, `Email` — simulated)
+   - `Send Test Mobile Pop-Up Alert`
+   - Live Blocks list + Alert & Action Log + **CSV Export**
+   - Light / **Dark Mode** toggle in header
 
-1. Switch to `main` → **Fetch origin** → **Pull origin**
-2. Create/switch to your branch (`vinay`, `satya`, `uday`, `hemanth`)
-3. Edit your file → Save (`Ctrl + S`)
-4. In GitHub Desktop: write short **Summary** → **Commit** → **Push origin**
-5. Open **Pull Request** → **Merge pull request** into `main`
-6. Everyone pulls latest `main`!
+## Team File Ownership
 
-## Features Included (Sample: Campus Energy Monitor)
-
-- **KPI Summary Cards:** Total Load (kW), Estimated Waste (₹/hr & monthly), Power Factor alert (< 0.90), Active Alerts, Saved CO₂
-- **Interactive Campus Block Map (Blocks A–F):** Click any block to inspect rooms and status
-- **Block-wise Load vs Waste Chart:** Pure Canvas chart (works offline)
-- **Rules Engine + 10-Min Grace Period:** Uses a **Fast Demo Mode** (`10 sec = 10 min` at 60× speed)
-- **Human-in-the-Loop Verification:** Never cuts power blindly — supervisor marks `Empty`, `Occupied`, `Authorized`, or `Faulty`
-- **Editable Assumptions:** Change ₹/unit tariff, CO₂ factor, and PF limit live
-- **Audit Log & CSV Report Export:** One-click download for management/judges
+| Member | Branch | Files |
+|---|---|---|
+| **Ch. Vinay Kumar** (Leader) | `vinay` | `index.html`, `js/scene.js` |
+| **E. Satya Keshmini** | `satya` | `css/style.css`, `js/ui.js` |
+| **T. Uday Kiran** | `uday` | `js/data.js`, `js/rules.js` |
+| **K. Hemanth** | `hemanth` | `js/demo.js`, `README.md` |

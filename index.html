@@ -1,158 +1,363 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Meteoroids — SANKALP 2.0 Sample Energy Monitor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>MVGR Energy — Team Meteoroids</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-badge">M</div>
-      <div>
-        <h1>Campus Energy Monitor <span class="tag">SAMPLE</span></h1>
-        <p class="subtitle">Team Meteoroids · SANKALP 2.0 Starter Kit (Simulated Data)</p>
+  <!-- Floating Mobile Pop-Up Toast Banner -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Sticky Top Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="header-title">MVGR Energy</div>
+        <div class="header-sub" id="headerClock">Mon 11:03 · Supervisor</div>
       </div>
-    </div>
-
-    <div class="topbar-actions">
-      <button id="btnDemoSpeed" class="btn btn-secondary" title="Speed up grace timer for judge demos">
-        Speed: <strong>1×</strong>
-      </button>
-      <button id="btnSimulateAfterHours" class="btn btn-warning">
-        Simulate 17:00 Spike
-      </button>
-      <button id="btnExportCsv" class="btn btn-primary">
-        Export CSV Report
-      </button>
-    </div>
-  </header>
-
-  <main class="container">
-    <!-- KPI Row -->
-    <section class="kpi-grid" id="kpiGrid"></section>
-
-    <!-- Main Dashboard Grid -->
-    <section class="dashboard-grid">
-      <!-- Left: Interactive Campus Block Map -->
-      <div class="card card-map">
-        <div class="card-header">
-          <h2>Campus Blocks (A – F)</h2>
-          <span class="hint">Click any block to inspect rooms</span>
-        </div>
-        <canvas id="campusCanvas" width="640" height="330"></canvas>
-        <div class="legend">
-          <span><i class="dot dot-normal"></i> Normal</span>
-          <span><i class="dot dot-grace"></i> Grace Timer</span>
-          <span><i class="dot dot-alert"></i> Waste Alert</span>
-          <span><i class="dot dot-off"></i> Verified / Off</span>
-        </div>
+      <div class="header-right">
+        <button id="btnHeaderWalk" class="pill-btn pill-walk" type="button">🚶 Walk</button>
+        <button id="btnThemeToggle" class="icon-btn" type="button" title="Toggle Dark/Light mode" aria-label="Toggle theme">🌙</button>
+        <button id="btnHeaderBell" class="icon-btn bell-btn" type="button" title="Alerts" aria-label="Open Alerts">
+          🔔<span id="bellBadge" class="bell-badge hidden">0</span>
+        </button>
       </div>
+    </header>
 
-      <!-- Right: Selected Block Details & Chart -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Block Load vs Waste (kW)</h2>
-          <span class="hint">415V/230V LT meters</span>
+    <!-- Main Scrollable Content -->
+    <main class="app-main">
+      <!-- ==================== TAB 1: CAMPUS ==================== -->
+      <section id="tab-campus" class="tab-panel active">
+        <div id="statusBanner" class="status-banner banner-ok">
+          <span class="banner-icon" id="statusBannerIcon">✓</span>
+          <span id="statusBannerText">All six campus blocks are operating normally on schedule.</span>
         </div>
-        <canvas id="loadChartCanvas" width="460" height="230"></canvas>
 
-        <div class="assumptions">
-          <h3>Editable Assumptions</h3>
-          <div class="assumption-row">
-            <label>Tariff (₹/kWh)
-              <input type="number" id="inputTariff" step="0.5" min="1" value="7.5" />
-            </label>
-            <label>CO₂ (kg/kWh)
-              <input type="number" id="inputCo2" step="0.01" min="0.1" value="0.82" />
-            </label>
-            <label>Low PF Limit
-              <input type="number" id="inputPfLimit" step="0.01" min="0.7" max="0.99" value="0.90" />
-            </label>
+        <!-- Interactive 3D Campus OR Walk-Inside Room Card -->
+        <div class="viewer-card">
+          <!-- Campus Overview Toolbar -->
+          <div id="campusToolbar" class="viewer-toolbar">
+            <button id="btnWalkInside" class="v-chip v-chip-blue" type="button">🚶 Walk Inside</button>
+            <button id="btnToggleRoofs" class="v-chip v-chip-dark" type="button">Open roofs</button>
+            <button id="btnCamOverview" class="v-chip v-chip-active" type="button">Overview</button>
+            <button id="btnCamBlock" class="v-chip v-chip-dark" type="button">Block C</button>
+            <button id="btnCamInside" class="v-chip v-chip-dark" type="button">Inside</button>
+          </div>
+
+          <!-- Walk Mode Top Status Bar -->
+          <div id="walkTopHud" class="walk-top-hud hidden">
+            Block C · C-101 | L:7/8 · F:6/6 · AC:3/4
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="sceneCanvas" width="760" height="440"></canvas>
+
+            <!-- Corner Camera PiP -->
+            <div class="cam-pip">
+              <div class="cam-pip-head">
+                <span>CAM-MAIN-1</span>
+                <span class="cam-sim">SIM</span>
+              </div>
+              <canvas id="camPipCanvas" width="180" height="86"></canvas>
+              <div id="camPipStatus" class="cam-pip-status status-occ">Person: 1 | Occupied</div>
+              <div class="cam-pip-foot">count only · no video saved</div>
+            </div>
+
+            <!-- Floating Student IN / OUT Controls -->
+            <div class="floating-occ">
+              <button id="btnQuickIn" class="occ-btn occ-in" type="button">+ Student IN</button>
+              <button id="btnQuickOut" class="occ-btn occ-out" type="button">→ Student OUT</button>
+            </div>
+          </div>
+
+          <div id="campusCaption" class="viewer-caption">
+            <span>Drag to orbit · Scroll/pinch to zoom · Tap a block or TR</span>
+            <button id="btnCaptionJump" class="caption-link" type="button">Block C · Room C-101 (Class Room 101)</button>
+          </div>
+
+          <!-- Walk-Mode Room Switcher & Group Toggles -->
+          <div id="walkControls" class="walk-controls hidden">
+            <div class="chip-scroll" id="walkBlockChips"></div>
+            <div class="chip-scroll" id="walkRoomChips"></div>
+            <div class="load-toggle-row" id="walkLoadToggles"></div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Alerts & Room Inspector -->
-    <section class="dashboard-grid bottom-grid">
-      <div class="card">
-        <div class="card-header">
-          <h2>Waste Alerts &amp; Grace Timers</h2>
-          <span class="hint" id="alertCountLabel">0 active</span>
+        <!-- 2x2 KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-val" id="kpiCampusLoad">0.0</span>
+              <span class="kpi-ico ico-blue">⚡</span>
+            </div>
+            <div class="kpi-lbl">Campus load (kW)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-val" id="kpiWasteNow">0.0</span>
+              <span class="kpi-ico ico-green" id="kpiWasteIco">⚠</span>
+            </div>
+            <div class="kpi-lbl">Waste now (kW)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-val" id="kpiMoneyLost">₹0</span>
+              <span class="kpi-ico ico-amber">💰</span>
+            </div>
+            <div class="kpi-lbl">Money lost</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-val" id="kpiCo2Wasted">0.0</span>
+              <span class="kpi-ico ico-orange">🍃</span>
+            </div>
+            <div class="kpi-lbl">kg CO2 wasted</div>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Room</th>
-                <th>Load</th>
-                <th>PF</th>
-                <th>Reason</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="alertsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2 id="selectedBlockTitle">Block D — Rooms</h2>
-          <span class="hint" id="selectedBlockMeta">Click a block on the map</span>
+        <!-- Campus Load Curve Chart -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Campus Load Curve (kW)</h2>
+            <div class="chart-legend">
+              <span><i class="lg-dot lg-actual"></i>Actual</span>
+              <span><i class="lg-dash"></i>Expected</span>
+            </div>
+          </div>
+          <canvas id="loadCurveCanvas" width="700" height="190" class="chart-canvas"></canvas>
+          <div class="chart-foot">
+            <span>0 kW</span>
+            <span id="peakLoadLabel">Peak 142 kW</span>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Room</th>
-                <th>Primary (L/F)</th>
-                <th>Secondary</th>
-                <th>kW</th>
-                <th>PF</th>
-                <th>State</th>
-              </tr>
-            </thead>
-            <tbody id="roomsTableBody"></tbody>
-          </table>
+      </section>
+
+      <!-- ==================== TAB 2: BLOCKS ==================== -->
+      <section id="tab-blocks" class="tab-panel">
+        <div class="card">
+          <h2 class="card-title">Block Dashboard · Room Numbers</h2>
+          <div class="block-pill-row" id="blocksTabPills"></div>
+          <div class="block-summary-line" id="blocksTabSummary">Block C Main Block · 30.3 kW · PF 0.92 · normal</div>
+          <div id="roomCardsList" class="room-cards-list"></div>
         </div>
-      </div>
-    </section>
 
-    <!-- Audit Log -->
-    <section class="card log-card">
-      <div class="card-header">
-        <h2>Supervisor Verification Log</h2>
-        <span class="hint">Safety-first: human decides before any switch-off</span>
-      </div>
-      <ul id="auditLogList" class="audit-log"></ul>
-    </section>
-  </main>
+        <div class="card">
+          <h2 class="card-title">🔍 Waste Detective · Why was it flagged?</h2>
+          <div id="wasteDetectiveBox" class="detective-box detective-ok">
+            No unexplained load. Timetable, camera count, and smart meters agree across all six blocks.
+          </div>
+        </div>
 
-  <!-- Human Verification Modal -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Transformer (11 kV / 415 V, 200 kVA)</h2>
+            <span id="trPctLabel" class="tr-pct">67%</span>
+          </div>
+          <div class="progress-track">
+            <div id="trProgressBar" class="progress-fill" style="width:67%"></div>
+          </div>
+          <div class="tr-meta">
+            <span>Load</span>
+            <span id="trLoadLabel">134.4 kVA of 200 kVA · 60°C</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: CONTROLS ==================== -->
+      <section id="tab-controls" class="tab-panel">
+        <!-- Guided Demo Card -->
+        <div class="card card-guided">
+          <div class="card-head">
+            <h2 class="card-title text-blue">Guided Demo · SK-EEE-01 Flow</h2>
+            <div class="demo-dots" id="demoDots"></div>
+          </div>
+          <p id="guidedDemoText" class="muted-text"></p>
+          <div class="row-actions">
+            <button id="btnRunDemoStep" class="btn btn-blue flex-1" type="button">Run: Step 1</button>
+            <button id="btnRestartDemo" class="btn btn-outline" type="button">Restart</button>
+          </div>
+        </div>
+
+        <!-- Simulation Clock & Speed -->
+        <div class="card">
+          <h2 class="card-title">Simulation Clock &amp; Speed</h2>
+          <div class="chip-wrap" id="speedButtons">
+            <button class="chip-btn active" data-speed="1" type="button">1x</button>
+            <button class="chip-btn" data-speed="5" type="button">5x</button>
+            <button class="chip-btn" data-speed="15" type="button">15x</button>
+            <button class="chip-btn" data-speed="60" type="button">60x</button>
+            <button class="chip-btn" id="btnPauseSim" type="button">⏸ Pause</button>
+            <button class="chip-btn" id="btnResetSim" type="button">↻ Reset</button>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="switch-title">Fast grace countdown (4x)</div>
+              <div class="muted-sm">Shortens the 10-minute demo grace window</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleFastGrace" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="sub-label">Jump to schedule</div>
+          <div class="chip-wrap" id="schedulePresets">
+            <button class="chip-btn" data-jump="Mon 11:00" type="button">Mon 11:00</button>
+            <button class="chip-btn" data-jump="Mon 17:00" type="button">Mon 17:00</button>
+            <button class="chip-btn" data-jump="Mon 21:00" type="button">Mon 21:00</button>
+            <button class="chip-btn" data-jump="Mon 23:00" type="button">Mon 23:00</button>
+            <button class="chip-btn" data-jump="Tue 03:00" type="button">Tue 03:00</button>
+            <button class="chip-btn" data-jump="Sun 14:00" type="button">Sun 14:00</button>
+          </div>
+        </div>
+
+        <!-- Per-Block Load Controls -->
+        <div class="card">
+          <h2 class="card-title" id="ctrlBlockTitle">Controls · Block C Main Block</h2>
+          <div class="block-pill-row" id="ctrlBlockPills"></div>
+          <p class="muted-sm">Tap a load to cycle Auto → Forced ON → Forced OFF (requires supervisor verification).</p>
+          <div class="cycle-grid" id="ctrlLoadCycleGrid"></div>
+        </div>
+
+        <!-- Master Controls & Live EEE Readout -->
+        <div class="card">
+          <div class="chip-wrap">
+            <button id="btnAllOn" class="btn btn-danger-solid" type="button">All ON</button>
+            <button id="btnAllOffVerify" class="btn btn-danger-outline" type="button">All OFF (verify)</button>
+            <button id="btnAllAuto" class="btn btn-green-outline" type="button">All AUTO</button>
+          </div>
+          <div class="chip-wrap" style="margin-top:8px;">
+            <button id="btnCtrlIn" class="btn btn-green-outline" type="button">Student IN</button>
+            <button id="btnCtrlOut" class="btn btn-danger-outline" type="button">Student OUT</button>
+            <button id="btnCtrlAutoOcc" class="btn btn-outline" type="button">Auto occ</button>
+          </div>
+
+          <div class="sub-label">Camera room</div>
+          <div class="chip-wrap" id="ctrlRoomChips"></div>
+
+          <div id="eeeReadoutList" class="readout-list"></div>
+        </div>
+
+        <!-- Scenarios · Simulated Incidents -->
+        <div class="card">
+          <h2 class="card-title">Scenarios · Simulated Incidents</h2>
+          <div class="chip-wrap">
+            <button class="chip-btn chip-danger" data-scenario="night-ac-c" type="button">Night: ACs in Block C</button>
+            <button class="chip-btn chip-danger" data-scenario="sunday-pc-b" type="button">Sunday: Lab PCs in B</button>
+            <button class="chip-btn chip-danger" data-scenario="night-lights-a" type="button">Night: Lights in A</button>
+            <button class="chip-btn chip-danger" data-scenario="stress-all-on" type="button">Stress test: all ON</button>
+            <button class="chip-btn chip-amber" data-scenario="random" type="button">Random incident</button>
+          </div>
+          <button id="btnFixAllVerify" class="btn btn-green-solid btn-full" type="button">
+            🛡 Supervisor fixes everything (verify)
+          </button>
+        </div>
+
+        <!-- Collapsible Editable Assumptions -->
+        <details class="card assumptions-details">
+          <summary class="assumptions-summary">⚙ Edit assumptions (illustrative values)</summary>
+          <div class="assumptions-grid">
+            <label>Light (W) <input type="number" id="inLightW" value="40" min="5" max="200" /></label>
+            <label>Fan (W) <input type="number" id="inFanW" value="75" min="10" max="200" /></label>
+            <label>AC (kW) <input type="number" id="inAcKw" value="1.5" step="0.1" min="0.5" max="5" /></label>
+            <label>PC (W) <input type="number" id="inPcW" value="180" min="30" max="800" /></label>
+            <label>Tariff (₹/kWh) <input type="number" id="inTariff" value="7.5" step="0.5" min="1" /></label>
+            <label>CO₂ (kg/kWh) <input type="number" id="inCo2" value="0.82" step="0.01" min="0.1" /></label>
+            <label>Low PF limit <input type="number" id="inPfLimit" value="0.90" step="0.01" min="0.7" max="0.99" /></label>
+            <label>Grace (min) <input type="number" id="inGraceMin" value="10" min="1" max="30" /></label>
+          </div>
+        </details>
+      </section>
+
+      <!-- ==================== TAB 4: ALERTS ==================== -->
+      <section id="tab-alerts" class="tab-panel">
+        <div class="card">
+          <div class="switch-row">
+            <div class="notif-head">
+              <span class="notif-bell-ico">🔔</span>
+              <div>
+                <div class="switch-title">Mobile Pop-Up Notifications</div>
+                <div class="muted-sm">In-app banners + browser heads-up alerts</div>
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleMobilePopups" checked />
+              <span class="slider slider-blue"></span>
+            </label>
+          </div>
+
+          <div class="chip-wrap" id="notifChannels">
+            <button class="chip-btn chip-ch active" data-channel="WhatsApp" type="button">✓ WhatsApp</button>
+            <button class="chip-btn chip-ch" data-channel="Telegram" type="button">Telegram</button>
+            <button class="chip-btn chip-ch active" data-channel="Email" type="button">✓ Email</button>
+          </div>
+
+          <button id="btnTestPopup" class="btn btn-blue btn-full" type="button">
+            ➤ Send Test Mobile Pop-Up Alert
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Blocks (Live)</h2>
+            <button id="btnExportCsv" class="btn btn-outline btn-sm" type="button">Export CSV</button>
+          </div>
+          <div id="liveBlocksList" class="live-blocks-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title" id="alertLogTitle">Alert &amp; Action Log (0)</h2>
+            <button id="btnClearLog" class="btn btn-outline btn-sm" type="button">Clear</button>
+          </div>
+          <div id="alertLogContainer" class="alert-log-list">
+            <p class="muted-text">No alerts yet. Trigger an incident or run the Guided Demo to see pop-ups and verification logs here.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Primary">
+      <button class="nav-item active" data-tab="campus" type="button">
+        <span class="nav-pill"><span class="nav-ico">🌐</span></span>
+        <span class="nav-lbl">Campus</span>
+      </button>
+      <button class="nav-item" data-tab="blocks" type="button">
+        <span class="nav-pill"><span class="nav-ico">⊞</span></span>
+        <span class="nav-lbl">Blocks</span>
+      </button>
+      <button class="nav-item" data-tab="controls" type="button">
+        <span class="nav-pill"><span class="nav-ico">🎛</span></span>
+        <span class="nav-lbl">Controls</span>
+      </button>
+      <button class="nav-item" data-tab="alerts" type="button">
+        <span class="nav-pill"><span class="nav-ico">🔔</span></span>
+        <span class="nav-lbl">Alerts</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Human-in-the-Loop Verification Modal -->
   <div id="verifyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal">
-      <h2 id="modalTitle">Verify Room</h2>
-      <p id="modalDesc" class="modal-desc"></p>
-      <div class="camera-box">
-        <div class="camera-badge">SIMULATED CORNER CAMERA</div>
-        <div id="modalPresence" class="presence-text">Person: 0</div>
+    <div class="modal-sheet">
+      <h2 id="modalTitle">Supervisor Verification</h2>
+      <p id="modalDesc" class="muted-text"></p>
+      <div id="modalCamSummary" class="modal-cam-box">Person: 0 · Empty (count only — no video saved)</div>
+      <div class="modal-grid">
+        <button class="btn btn-danger-solid" data-verify="Empty" type="button">Empty — Switch Off</button>
+        <button class="btn btn-outline" data-verify="Occupied" type="button">Occupied — Keep ON</button>
+        <button class="btn btn-outline" data-verify="Authorized" type="button">Authorized Class</button>
+        <button class="btn btn-amber-solid" data-verify="Faulty" type="button">Faulty Relay/Meter</button>
       </div>
-      <p class="modal-question">Choose supervisor action (no blind auto-cutoff):</p>
-      <div class="modal-actions">
-        <button class="btn btn-danger" data-decision="Empty">Empty — Switch Off (Sim)</button>
-        <button class="btn btn-secondary" data-decision="Occupied">Occupied — Keep On</button>
-        <button class="btn btn-secondary" data-decision="Authorized">Authorized Extra Class</button>
-        <button class="btn btn-warning" data-decision="Faulty">Faulty Meter / Relay</button>
-      </div>
-      <button id="btnCloseModal" class="modal-cancel">Cancel</button>
+      <button id="btnModalCancel" class="modal-cancel" type="button">Cancel</button>
     </div>
   </div>
 
-  <!-- Load in dependency order (offline safe) -->
   <script src="js/data.js"></script>
   <script src="js/rules.js"></script>
   <script src="js/scene.js"></script>
